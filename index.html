@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Acko — Auction Insights Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;1,400&family=DM+Mono:wght@400;500&display=swap');
+  :root {
+    --bg:#f5f4f0; --surface:#ffffff; --surface2:#f0efe9;
+    --border:rgba(0,0,0,0.08); --border-s:rgba(0,0,0,0.14);
+    --text:#1a1916; --muted:#706e68; --faint:#a09e97;
+    --blue:#1a5fb4; --blue-bg:#deeaf8;
+    --green:#2d6a2d; --green-bg:#d6edcc;
+    --red:#a32020; --red-bg:#f7d9d9;
+    --amber:#7a4a00; --amber-bg:#fce8b8;
+    --r:10px; --rs:6px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;min-height:100vh}
+  .hdr{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;flex-wrap:wrap;gap:8px}
+  .hdr-l{display:flex;align-items:center;gap:12px}
+  .logo{width:30px;height:30px;background:var(--text);border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:10px;font-weight:500;color:#fff;letter-spacing:-.5px}
+  .hdr-title{font-size:14px;font-weight:500}
+  .hdr-sub{font-size:11px;color:var(--muted);margin-top:1px}
+  .hdr-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .as-of{font-size:11px;color:var(--faint);font-family:'DM Mono',monospace}
+  .pills{display:flex;gap:3px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:3px}
+  .pill{font-size:12px;padding:4px 12px;border:none;background:transparent;border-radius:4px;cursor:pointer;color:var(--muted);font-family:'DM Sans',sans-serif;font-weight:500;transition:all .12s}
+  .pill.active{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .main{max-width:1180px;margin:0 auto;padding:20px 28px 48px}
+  .gf-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px 16px;margin-bottom:18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .gf-lbl{font-size:12px;font-weight:500;flex-shrink:0}
+  .gf-sub{font-size:11px;color:var(--muted);margin-top:1px}
+  .cat-pills{display:flex;gap:4px;flex-wrap:wrap}
+  .cp{font-size:12px;font-weight:500;padding:5px 14px;border-radius:20px;cursor:pointer;border:1.5px solid transparent;transition:all .13s;font-family:'DM Sans',sans-serif}
+  .cp.all{background:var(--surface2);color:var(--muted);border-color:var(--border-s)}
+  .cp.all.active{background:var(--text);color:#fff;border-color:var(--text)}
+  .cp.generic{background:var(--blue-bg);color:var(--blue)}
+  .cp.generic.active{border-color:var(--blue);box-shadow:0 0 0 3px rgba(26,95,180,.12)}
+  .cp.aggregator{background:var(--green-bg);color:var(--green)}
+  .cp.aggregator.active{border-color:var(--green);box-shadow:0 0 0 3px rgba(45,106,45,.12)}
+  .cp.competitor{background:var(--red-bg);color:var(--red)}
+  .cp.competitor.active{border-color:var(--red);box-shadow:0 0 0 3px rgba(163,32,32,.12)}
+  .cp.others{background:var(--amber-bg);color:var(--amber)}
+  .cp.others.active{border-color:var(--amber);box-shadow:0 0 0 3px rgba(122,74,0,.12)}
+  .sec{font-size:10px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:22px 0 10px;font-family:'DM Mono',monospace}
+  .mc-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+  .mc{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px}
+  .mc-lbl{font-size:11px;color:var(--muted);margin-bottom:5px;font-family:'DM Mono',monospace}
+  .mc-val{font-size:24px;font-weight:500;letter-spacing:-.5px;line-height:1}
+  .mc-sub{font-size:11px;color:var(--faint);margin-top:4px}
+  .chart-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+  .cc{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+  .cc-full{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px;margin-bottom:12px}
+  .cc-title{font-size:11px;color:var(--muted);margin-bottom:10px;font-family:'DM Mono',monospace;display:flex;align-items:center;gap:8px}
+  .leg-row{display:flex;gap:14px;margin-bottom:8px;flex-wrap:wrap}
+  .leg-item{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+  .leg-sw{width:20px;height:3px;border-radius:2px;flex-shrink:0}
+  .tw{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:12px}
+  .th-bar{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  .th-lbl{font-size:11px;color:var(--muted);font-family:'DM Mono',monospace}
+  .tfrow{display:flex;gap:3px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:3px}
+  .tfbtn{font-size:11px;font-weight:500;padding:3px 10px;border:none;background:transparent;border-radius:4px;cursor:pointer;color:var(--muted);font-family:'DM Sans',sans-serif;transition:all .12s}
+  .tfbtn.active{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.07)}
+  .sx{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  thead th{text-align:left;padding:9px 13px;font-size:10px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);border-bottom:1px solid var(--border);white-space:nowrap;font-family:'DM Mono',monospace;background:var(--surface2)}
+  tbody td{padding:9px 13px;border-bottom:1px solid var(--border);white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover td{background:var(--surface2)}
+  .dm{font-family:'DM Mono',monospace;font-size:11px}
+  .na{color:var(--faint);font-style:italic}
+  .badge{display:inline-block;font-size:10px;font-weight:500;padding:2px 8px;border-radius:20px}
+  .bh{background:var(--red-bg);color:var(--red)}
+  .bm{background:var(--amber-bg);color:var(--amber)}
+  .bl{background:var(--green-bg);color:var(--green)}
+  .bg-g{background:var(--blue-bg);color:var(--blue)}
+  .bg-a{background:var(--green-bg);color:var(--green)}
+  .bg-c{background:var(--red-bg);color:var(--red)}
+  .bg-o{background:var(--amber-bg);color:var(--amber)}
+  .rb{border:1px solid var(--border);border-radius:var(--r);margin-bottom:8px;overflow:hidden}
+  .rh{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;cursor:pointer;user-select:none;transition:filter .12s}
+  .rh:hover{filter:brightness(.97)}
+  .rh-main{flex:1}
+  .rt{font-size:13px;font-weight:500}
+  .rw{font-size:11px;opacity:.75;margin-top:3px;line-height:1.5}
+  .rn{font-size:20px;font-weight:500;min-width:28px;text-align:right;flex-shrink:0}
+  .rv{font-size:12px;align-self:center;flex-shrink:0;transition:transform .15s}
+  .rb-body{display:none;border-top:1px solid var(--border)}
+  .rb-body.open{display:block}
+  .ra{background:var(--surface2);margin:10px 16px;border-radius:var(--rs);padding:9px 12px;font-size:12px;color:var(--muted);line-height:1.6}
+  .ra strong{color:var(--text);font-weight:500}
+  .rc-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;border-bottom:1px solid var(--border);font-size:12px}
+  .rc-row:last-child{border-bottom:none}
+  .rc-name{font-family:'DM Mono',monospace;font-size:11px;color:var(--text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rc-met{font-size:11px;color:var(--muted);white-space:nowrap}
+  .note-box{background:var(--surface2);border-left:3px solid var(--border-s);border-radius:0 var(--rs) var(--rs) 0;padding:9px 13px;margin-bottom:10px;font-size:11px;color:var(--muted);line-height:1.6}
+  .footer{text-align:center;padding:24px;font-size:11px;color:var(--faint);font-family:'DM Mono',monospace}
+  @media(max-width:768px){.main{padding:12px}.mc-row{grid-template-columns:1fr 1fr}.chart-row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="hdr-l">
+    <div class="logo">AC</div>
+    <div>
+      <div class="hdr-title">Auction Insights — Car Account</div>
+      <div class="hdr-sub">748-149-9705 &nbsp;·&nbsp; <span id="hdrPeriod">Apr 20–26, 2026</span> &nbsp;·&nbsp; <span id="hdrCamps">95 campaigns</span></div>
+    </div>
+  </div>
+  <div class="hdr-r">
+    <span class="as-of">Data via Windsor.ai</span>
+    <div class="pills" id="rangePills">
+      <button class="pill active" onclick="setRange('7d',this)">Last 7 days</button>
+      <button class="pill" onclick="setRange('30d',this)">Last 30 days</button>
+    </div>
+  </div>
+</header>
+
+<main class="main">
+
+  <div class="gf-bar">
+    <div>
+      <div class="gf-lbl">Campaign category</div>
+      <div class="gf-sub">Applies to snapshot, CPC chart &amp; competitor table</div>
+    </div>
+    <div class="cat-pills" id="globalCatPills">
+      <button class="cp all active" onclick="setGlobalCat('All',this)">All</button>
+      <button class="cp generic" onclick="setGlobalCat('Generic',this)">Generic</button>
+      <button class="cp aggregator" onclick="setGlobalCat('Aggregator',this)">Aggregator</button>
+      <button class="cp competitor" onclick="setGlobalCat('Competitor',this)">Competitor</button>
+      <button class="cp others" onclick="setGlobalCat('Others',this)">Others</button>
+    </div>
+  </div>
+
+  <div class="sec">Performance snapshot</div>
+  <div class="mc-row">
+    <div class="mc"><div class="mc-lbl">Avg impression share</div><div class="mc-val" id="snapIS">—</div><div class="mc-sub" id="snapISSub">loading</div></div>
+    <div class="mc"><div class="mc-lbl">IS lost by rank</div><div class="mc-val" id="snapISR">—</div><div class="mc-sub">primary loss driver</div></div>
+    <div class="mc"><div class="mc-lbl">IS lost by budget</div><div class="mc-val" id="snapISB">—</div><div class="mc-sub">budget signal</div></div>
+    <div class="mc"><div class="mc-lbl">Avg CPC</div><div class="mc-val" id="snapCPC">—</div><div class="mc-sub" id="snapCPCSub">loading</div></div>
+  </div>
+
+  <div class="chart-row">
+    <div class="cc">
+      <div class="cc-title">IS by category</div>
+      <div style="position:relative;height:180px"><canvas id="catIsChart" role="img" aria-label="Impression share by category">IS by category bar chart.</canvas></div>
+    </div>
+    <div class="cc">
+      <div class="cc-title">IS lost — rank vs budget by category</div>
+      <div class="leg-row">
+        <span class="leg-item"><span class="leg-sw" style="background:#a32020"></span>Rank</span>
+        <span class="leg-item"><span class="leg-sw" style="background:#7a4a00"></span>Budget</span>
+      </div>
+      <div style="position:relative;height:150px"><canvas id="catLostChart" role="img" aria-label="IS lost by rank and budget per category">IS lost chart.</canvas></div>
+    </div>
+  </div>
+
+  <div class="cc-full">
+    <div class="cc-title">
+      CPC trend vs competitor aggression
+      <span id="cpcPill" class="badge" style="display:none"></span>
+    </div>
+    <div class="leg-row">
+      <span class="leg-item"><span class="leg-sw" id="cpcSwatch" style="background:#1a5fb4"></span>Avg CPC (₹) — left axis</span>
+      <span class="leg-item"><span class="leg-sw" style="background:#a32020;opacity:.6"></span>Aggression score — right axis</span>
+    </div>
+    <div style="position:relative;height:210px"><canvas id="cpcChart" role="img" aria-label="CPC and aggression trend chart">CPC vs aggression line chart.</canvas></div>
+  </div>
+
+  <div class="sec">Competitor pressure</div>
+  <div class="note-box">IS, Abs Top IS, Top IS shown are <strong>Acko's own metrics</strong> in campaigns where the competitor appeared — filtered by the selected category. "—" = not present in that category.</div>
+  <div class="tw">
+    <div class="sx">
+      <table>
+        <thead><tr><th>Competitor domain</th><th>Pressure</th><th>Campaigns</th><th>Our IS (in category)</th><th>Our abs top IS</th><th>Our top IS</th></tr></thead>
+        <tbody id="compBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="sec">Campaign breakdown</div>
+  <div class="tw">
+    <div class="th-bar">
+      <div class="th-lbl" id="campTableLbl">All campaigns</div>
+      <div class="tfrow" id="tableCatBtns">
+        <button class="tfbtn active" onclick="setTableCat('All',this)">All</button>
+        <button class="tfbtn" onclick="setTableCat('Generic',this)">Generic</button>
+        <button class="tfbtn" onclick="setTableCat('Aggregator',this)">Aggregator</button>
+        <button class="tfbtn" onclick="setTableCat('Competitor',this)">Competitor</button>
+        <button class="tfbtn" onclick="setTableCat('Others',this)">Others</button>
+      </div>
+    </div>
+    <div class="sx">
+      <table>
+        <thead><tr><th style="min-width:180px">Campaign</th><th>Category</th><th>IS</th><th>IS lost rank</th><th>IS lost budget</th><th>Click share</th><th>Abs top IS</th><th>Top IS</th><th>Avg CPC</th></tr></thead>
+        <tbody id="campBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="sec">Bid &amp; budget recommendations</div>
+  <div id="recBlocks"></div>
+
+</main>
+<footer class="footer">Acko Google Ads · Auction Insights · Car Account · Data via Windsor.ai</footer>
+
+<script>
+const DAILY_CAT={"2026-03-28": {"Generic": {"avg_cpc": 101.46, "is": 33.1, "isr": 59.9, "isb": 6.9, "cost": 563848.07, "clicks": 27647, "aggression": 14}, "Aggregator": {"avg_cpc": 65.49, "is": 52.7, "isr": 38.5, "isb": 8.8, "cost": 310286.31, "clicks": 4451, "aggression": 6}, "Competitor": {"avg_cpc": 76.3, "is": 35.1, "isr": 63.1, "isb": 1.8, "cost": 118848.54, "clicks": 2021, "aggression": 12}, "Others": {"avg_cpc": 73.8, "is": 61.8, "isr": 36.4, "isb": 1.7, "cost": 206753.97, "clicks": 12043, "aggression": 15}}, "2026-03-29": {"Generic": {"avg_cpc": 103.86, "is": 32.5, "isr": 60.6, "isb": 7.2, "cost": 532108.35, "clicks": 31815, "aggression": 14}, "Aggregator": {"avg_cpc": 64.49, "is": 52.1, "isr": 41.8, "isb": 6.2, "cost": 261342.95, "clicks": 4107, "aggression": 5}, "Competitor": {"avg_cpc": 75.91, "is": 37.5, "isr": 61.6, "isb": 0.9, "cost": 108321.76, "clicks": 1977, "aggression": 12}, "Others": {"avg_cpc": 77.35, "is": 63.4, "isr": 36.0, "isb": 0.6, "cost": 197215.79, "clicks": 10745, "aggression": 13}}, "2026-03-30": {"Generic": {"avg_cpc": 103.84, "is": 31.8, "isr": 60.3, "isb": 8.1, "cost": 566821.46, "clicks": 22102, "aggression": 15}, "Aggregator": {"avg_cpc": 67.72, "is": 50.2, "isr": 36.0, "isb": 13.8, "cost": 284432.73, "clicks": 4282, "aggression": 6}, "Competitor": {"avg_cpc": 80.26, "is": 30.3, "isr": 66.7, "isb": 3.0, "cost": 121435.88, "clicks": 2023, "aggression": 12}, "Others": {"avg_cpc": 79.12, "is": 56.1, "isr": 41.5, "isb": 2.4, "cost": 189573.78, "clicks": 8183, "aggression": 12}}, "2026-03-31": {"Generic": {"avg_cpc": 99.25, "is": 34.1, "isr": 57.1, "isb": 8.8, "cost": 583786.83, "clicks": 18908, "aggression": 15}, "Aggregator": {"avg_cpc": 69.16, "is": 52.3, "isr": 39.0, "isb": 8.7, "cost": 282482.85, "clicks": 4320, "aggression": 5}, "Competitor": {"avg_cpc": 79.09, "is": 33.1, "isr": 65.0, "isb": 1.9, "cost": 135750.69, "clicks": 2336, "aggression": 13}, "Others": {"avg_cpc": 81.72, "is": 58.2, "isr": 41.2, "isb": 0.6, "cost": 211949.06, "clicks": 5913, "aggression": 15}}, "2026-04-01": {"Generic": {"avg_cpc": 105.07, "is": 29.3, "isr": 66.8, "isb": 4.2, "cost": 487244.96, "clicks": 22131, "aggression": 14}, "Aggregator": {"avg_cpc": 70.53, "is": 44.9, "isr": 52.2, "isb": 3.0, "cost": 247385.58, "clicks": 3601, "aggression": 6}, "Competitor": {"avg_cpc": 83.82, "is": 29.0, "isr": 67.9, "isb": 3.1, "cost": 87012.1, "clicks": 1505, "aggression": 13}, "Others": {"avg_cpc": 81.72, "is": 56.5, "isr": 43.5, "isb": 0.0, "cost": 214746.98, "clicks": 6025, "aggression": 12}}, "2026-04-02": {"Generic": {"avg_cpc": 89.77, "is": 31.0, "isr": 54.0, "isb": 15.1, "cost": 334336.6, "clicks": 14278, "aggression": 15}, "Aggregator": {"avg_cpc": 59.62, "is": 46.2, "isr": 38.3, "isb": 15.5, "cost": 159502.42, "clicks": 2729, "aggression": 6}, "Competitor": {"avg_cpc": 76.81, "is": 27.4, "isr": 61.3, "isb": 11.3, "cost": 76428.32, "clicks": 1086, "aggression": 12}, "Others": {"avg_cpc": 78.81, "is": 48.8, "isr": 34.1, "isb": 17.1, "cost": 198672.49, "clicks": 5956, "aggression": 15}}, "2026-04-03": {"Generic": {"avg_cpc": 89.43, "is": 31.1, "isr": 49.8, "isb": 19.2, "cost": 356240.21, "clicks": 16348, "aggression": 15}, "Aggregator": {"avg_cpc": 57.03, "is": 47.7, "isr": 32.8, "isb": 19.6, "cost": 164167.52, "clicks": 2886, "aggression": 6}, "Competitor": {"avg_cpc": 70.77, "is": 27.8, "isr": 58.1, "isb": 14.1, "cost": 64425.57, "clicks": 1024, "aggression": 13}, "Others": {"avg_cpc": 81.44, "is": 46.5, "isr": 26.1, "isb": 27.4, "cost": 196166.89, "clicks": 6279, "aggression": 13}}, "2026-04-04": {"Generic": {"avg_cpc": 91.11, "is": 30.7, "isr": 51.0, "isb": 18.3, "cost": 315371.25, "clicks": 17787, "aggression": 14}, "Aggregator": {"avg_cpc": 51.19, "is": 49.0, "isr": 30.7, "isb": 20.3, "cost": 147285.75, "clicks": 2741, "aggression": 6}, "Competitor": {"avg_cpc": 68.74, "is": 29.1, "isr": 51.2, "isb": 19.7, "cost": 56015.62, "clicks": 940, "aggression": 12}, "Others": {"avg_cpc": 72.11, "is": 41.1, "isr": 24.0, "isb": 34.9, "cost": 170777.81, "clicks": 8260, "aggression": 15}}, "2026-04-05": {"Generic": {"avg_cpc": 82.06, "is": 30.5, "isr": 57.9, "isb": 11.7, "cost": 277969.67, "clicks": 15456, "aggression": 14}, "Aggregator": {"avg_cpc": 51.87, "is": 48.6, "isr": 41.4, "isb": 10.0, "cost": 136786.88, "clicks": 2790, "aggression": 5}, "Competitor": {"avg_cpc": 62.13, "is": 30.8, "isr": 66.2, "isb": 2.9, "cost": 50921.7, "clicks": 956, "aggression": 12}, "Others": {"avg_cpc": 64.9, "is": 53.0, "isr": 36.3, "isb": 10.8, "cost": 170856.0, "clicks": 9107, "aggression": 11}}, "2026-04-06": {"Generic": {"avg_cpc": 83.75, "is": 28.9, "isr": 46.3, "isb": 25.0, "cost": 307440.11, "clicks": 12168, "aggression": 14}, "Aggregator": {"avg_cpc": 54.03, "is": 42.0, "isr": 23.2, "isb": 34.8, "cost": 144578.01, "clicks": 2567, "aggression": 6}, "Competitor": {"avg_cpc": 65.19, "is": 28.0, "isr": 51.4, "isb": 20.5, "cost": 60300.92, "clicks": 1060, "aggression": 12}, "Others": {"avg_cpc": 69.56, "is": 43.8, "isr": 31.7, "isb": 24.5, "cost": 170831.66, "clicks": 9403, "aggression": 14}}, "2026-04-07": {"Generic": {"avg_cpc": 82.47, "is": 29.8, "isr": 45.4, "isb": 25.0, "cost": 285849.21, "clicks": 12240, "aggression": 15}, "Aggregator": {"avg_cpc": 51.69, "is": 44.7, "isr": 25.4, "isb": 29.9, "cost": 132573.17, "clicks": 2665, "aggression": 6}, "Competitor": {"avg_cpc": 65.51, "is": 27.0, "isr": 51.4, "isb": 21.6, "cost": 56287.9, "clicks": 1033, "aggression": 12}, "Others": {"avg_cpc": 65.21, "is": 48.2, "isr": 24.2, "isb": 27.6, "cost": 189195.76, "clicks": 7901, "aggression": 12}}, "2026-04-08": {"Generic": {"avg_cpc": 80.44, "is": 31.7, "isr": 48.1, "isb": 20.3, "cost": 249878.55, "clicks": 11168, "aggression": 15}, "Aggregator": {"avg_cpc": 47.1, "is": 44.7, "isr": 32.0, "isb": 23.3, "cost": 121611.31, "clicks": 2693, "aggression": 6}, "Competitor": {"avg_cpc": 63.68, "is": 26.3, "isr": 52.9, "isb": 20.9, "cost": 52041.5, "clicks": 931, "aggression": 12}, "Others": {"avg_cpc": 64.09, "is": 46.9, "isr": 28.9, "isb": 24.2, "cost": 161829.13, "clicks": 10432, "aggression": 15}}, "2026-04-09": {"Generic": {"avg_cpc": 76.78, "is": 34.4, "isr": 54.1, "isb": 11.5, "cost": 262652.89, "clicks": 13299, "aggression": 15}, "Aggregator": {"avg_cpc": 49.07, "is": 45.0, "isr": 38.2, "isb": 16.8, "cost": 123725.68, "clicks": 2791, "aggression": 5}, "Competitor": {"avg_cpc": 64.99, "is": 25.2, "isr": 64.6, "isb": 10.2, "cost": 50059.59, "clicks": 903, "aggression": 12}, "Others": {"avg_cpc": 61.37, "is": 47.5, "isr": 41.1, "isb": 11.4, "cost": 176254.47, "clicks": 11097, "aggression": 12}}, "2026-04-10": {"Generic": {"avg_cpc": 82.44, "is": 31.9, "isr": 47.8, "isb": 20.3, "cost": 267282.63, "clicks": 13172, "aggression": 15}, "Aggregator": {"avg_cpc": 48.81, "is": 48.5, "isr": 25.2, "isb": 26.3, "cost": 126863.2, "clicks": 2592, "aggression": 5}, "Competitor": {"avg_cpc": 66.94, "is": 27.5, "isr": 53.0, "isb": 19.5, "cost": 52181.08, "clicks": 937, "aggression": 12}, "Others": {"avg_cpc": 68.28, "is": 39.8, "isr": 26.9, "isb": 33.3, "cost": 144913.6, "clicks": 13377, "aggression": 13}}, "2026-04-11": {"Generic": {"avg_cpc": 81.28, "is": 30.3, "isr": 51.2, "isb": 18.5, "cost": 277966.93, "clicks": 13778, "aggression": 14}, "Aggregator": {"avg_cpc": 48.19, "is": 48.9, "isr": 23.6, "isb": 27.5, "cost": 120796.49, "clicks": 2448, "aggression": 5}, "Competitor": {"avg_cpc": 60.63, "is": 32.4, "isr": 51.5, "isb": 16.1, "cost": 53210.34, "clicks": 1016, "aggression": 12}, "Others": {"avg_cpc": 60.79, "is": 43.0, "isr": 19.2, "isb": 37.8, "cost": 127123.41, "clicks": 13538, "aggression": 13}}, "2026-04-12": {"Generic": {"avg_cpc": 79.46, "is": 33.0, "isr": 54.9, "isb": 12.2, "cost": 252367.32, "clicks": 8931, "aggression": 13}, "Aggregator": {"avg_cpc": 47.95, "is": 51.9, "isr": 31.5, "isb": 16.6, "cost": 117448.4, "clicks": 2524, "aggression": 4}, "Competitor": {"avg_cpc": 62.84, "is": 34.8, "isr": 55.2, "isb": 10.0, "cost": 49821.15, "clicks": 869, "aggression": 12}, "Others": {"avg_cpc": 61.97, "is": 54.2, "isr": 29.7, "isb": 16.1, "cost": 148633.13, "clicks": 11809, "aggression": 12}}, "2026-04-13": {"Generic": {"avg_cpc": 80.43, "is": 31.6, "isr": 47.4, "isb": 21.1, "cost": 247943.93, "clicks": 7473, "aggression": 14}, "Aggregator": {"avg_cpc": 46.63, "is": 48.8, "isr": 32.0, "isb": 19.2, "cost": 102840.37, "clicks": 2287, "aggression": 5}, "Competitor": {"avg_cpc": 62.09, "is": 28.7, "isr": 54.7, "isb": 16.6, "cost": 50183.16, "clicks": 847, "aggression": 13}, "Others": {"avg_cpc": 62.26, "is": 46.3, "isr": 39.2, "isb": 14.5, "cost": 147183.28, "clicks": 13802, "aggression": 14}}, "2026-04-14": {"Generic": {"avg_cpc": 75.14, "is": 32.5, "isr": 55.6, "isb": 11.9, "cost": 281148.71, "clicks": 11402, "aggression": 15}, "Aggregator": {"avg_cpc": 46.3, "is": 53.4, "isr": 32.2, "isb": 14.4, "cost": 116683.47, "clicks": 2740, "aggression": 6}, "Competitor": {"avg_cpc": 57.21, "is": 33.7, "isr": 62.6, "isb": 3.7, "cost": 56317.81, "clicks": 1246, "aggression": 13}, "Others": {"avg_cpc": 67.76, "is": 52.7, "isr": 34.2, "isb": 13.2, "cost": 197930.86, "clicks": 9628, "aggression": 14}}, "2026-04-15": {"Generic": {"avg_cpc": 83.86, "is": 32.3, "isr": 62.7, "isb": 5.0, "cost": 476203.14, "clicks": 18612, "aggression": 15}, "Aggregator": {"avg_cpc": 58.84, "is": 53.2, "isr": 25.8, "isb": 21.0, "cost": 215699.57, "clicks": 3572, "aggression": 6}, "Competitor": {"avg_cpc": 66.84, "is": 33.5, "isr": 59.8, "isb": 6.7, "cost": 78233.77, "clicks": 1538, "aggression": 13}, "Others": {"avg_cpc": 62.13, "is": 59.6, "isr": 35.5, "isb": 5.0, "cost": 160950.45, "clicks": 14129, "aggression": 12}}, "2026-04-16": {"Generic": {"avg_cpc": 85.73, "is": 31.2, "isr": 62.0, "isb": 6.8, "cost": 421067.43, "clicks": 17009, "aggression": 15}, "Aggregator": {"avg_cpc": 54.44, "is": 55.4, "isr": 30.2, "isb": 14.4, "cost": 195494.28, "clicks": 3616, "aggression": 6}, "Competitor": {"avg_cpc": 61.55, "is": 30.1, "isr": 66.6, "isb": 3.2, "cost": 65028.78, "clicks": 1309, "aggression": 13}, "Others": {"avg_cpc": 65.91, "is": 56.0, "isr": 38.0, "isb": 6.0, "cost": 174482.02, "clicks": 14780, "aggression": 13}}, "2026-04-17": {"Generic": {"avg_cpc": 84.56, "is": 30.9, "isr": 62.4, "isb": 6.8, "cost": 389430.49, "clicks": 16721, "aggression": 14}, "Aggregator": {"avg_cpc": 57.68, "is": 52.3, "isr": 32.6, "isb": 15.1, "cost": 193169.47, "clicks": 3207, "aggression": 6}, "Competitor": {"avg_cpc": 66.11, "is": 29.1, "isr": 67.4, "isb": 3.5, "cost": 66348.19, "clicks": 1303, "aggression": 13}, "Others": {"avg_cpc": 62.81, "is": 52.5, "isr": 35.4, "isb": 12.0, "cost": 257367.79, "clicks": 16669, "aggression": 12}}, "2026-04-18": {"Generic": {"avg_cpc": 82.06, "is": 32.0, "isr": 61.8, "isb": 6.2, "cost": 419044.05, "clicks": 21003, "aggression": 14}, "Aggregator": {"avg_cpc": 60.16, "is": 51.7, "isr": 35.4, "isb": 12.9, "cost": 199587.78, "clicks": 3557, "aggression": 6}, "Competitor": {"avg_cpc": 67.55, "is": 33.9, "isr": 63.1, "isb": 2.9, "cost": 68270.15, "clicks": 1497, "aggression": 12}, "Others": {"avg_cpc": 71.68, "is": 57.6, "isr": 36.9, "isb": 5.5, "cost": 246327.71, "clicks": 12207, "aggression": 12}}, "2026-04-19": {"Generic": {"avg_cpc": 82.76, "is": 30.9, "isr": 63.9, "isb": 5.3, "cost": 419965.1, "clicks": 17445, "aggression": 14}, "Aggregator": {"avg_cpc": 61.88, "is": 52.4, "isr": 36.4, "isb": 11.2, "cost": 184745.39, "clicks": 3217, "aggression": 4}, "Competitor": {"avg_cpc": 68.54, "is": 36.0, "isr": 62.9, "isb": 1.1, "cost": 58723.41, "clicks": 1261, "aggression": 12}, "Others": {"avg_cpc": 70.02, "is": 58.0, "isr": 34.7, "isb": 7.3, "cost": 190645.42, "clicks": 7360, "aggression": 14}}, "2026-04-20": {"Generic": {"avg_cpc": 82.73, "is": 30.0, "isr": 64.0, "isb": 6.1, "cost": 383189.03, "clicks": 14960, "aggression": 14}, "Aggregator": {"avg_cpc": 60.54, "is": 48.4, "isr": 33.2, "isb": 18.4, "cost": 196819.84, "clicks": 2967, "aggression": 5}, "Competitor": {"avg_cpc": 67.88, "is": 30.0, "isr": 65.3, "isb": 4.8, "cost": 68468.5, "clicks": 1231, "aggression": 12}, "Others": {"avg_cpc": 69.87, "is": 54.1, "isr": 35.8, "isb": 10.1, "cost": 258901.81, "clicks": 11861, "aggression": 13}}, "2026-04-21": {"Generic": {"avg_cpc": 85.37, "is": 30.3, "isr": 59.3, "isb": 10.4, "cost": 383879.26, "clicks": 12456, "aggression": 15}, "Aggregator": {"avg_cpc": 63.25, "is": 49.8, "isr": 37.7, "isb": 12.5, "cost": 185680.4, "clicks": 2983, "aggression": 6}, "Competitor": {"avg_cpc": 68.86, "is": 28.7, "isr": 59.5, "isb": 11.8, "cost": 73834.16, "clicks": 1323, "aggression": 12}, "Others": {"avg_cpc": 66.99, "is": 58.1, "isr": 37.5, "isb": 4.5, "cost": 427162.81, "clicks": 22547, "aggression": 12}}, "2026-04-22": {"Generic": {"avg_cpc": 78.68, "is": 34.6, "isr": 58.6, "isb": 6.8, "cost": 335252.2, "clicks": 11146, "aggression": 14}, "Aggregator": {"avg_cpc": 54.28, "is": 48.5, "isr": 47.9, "isb": 3.7, "cost": 142425.06, "clicks": 3322, "aggression": 6}, "Competitor": {"avg_cpc": 65.98, "is": 29.3, "isr": 70.5, "isb": 0.2, "cost": 54942.4, "clicks": 1292, "aggression": 11}, "Others": {"avg_cpc": 71.14, "is": 50.6, "isr": 43.9, "isb": 5.5, "cost": 583496.89, "clicks": 34908, "aggression": 16}}, "2026-04-23": {"Generic": {"avg_cpc": 78.54, "is": 33.1, "isr": 59.0, "isb": 7.9, "cost": 384306.88, "clicks": 14122, "aggression": 14}, "Aggregator": {"avg_cpc": 55.19, "is": 51.8, "isr": 37.7, "isb": 10.5, "cost": 201102.68, "clicks": 3892, "aggression": 6}, "Competitor": {"avg_cpc": 63.34, "is": 32.3, "isr": 61.9, "isb": 5.8, "cost": 71489.44, "clicks": 1717, "aggression": 10}, "Others": {"avg_cpc": 58.26, "is": 60.0, "isr": 35.3, "isb": 4.8, "cost": 312647.97, "clicks": 19819, "aggression": 12}}, "2026-04-24": {"Generic": {"avg_cpc": 85.81, "is": 32.3, "isr": 58.9, "isb": 8.8, "cost": 397286.06, "clicks": 11838, "aggression": 14}, "Aggregator": {"avg_cpc": 60.79, "is": 50.8, "isr": 36.8, "isb": 12.4, "cost": 186181.42, "clicks": 3023, "aggression": 6}, "Competitor": {"avg_cpc": 72.62, "is": 32.4, "isr": 66.2, "isb": 1.4, "cost": 66839.3, "clicks": 1075, "aggression": 10}, "Others": {"avg_cpc": 71.95, "is": 60.6, "isr": 33.9, "isb": 5.6, "cost": 288931.58, "clicks": 18737, "aggression": 13}}, "2026-04-25": {"Generic": {"avg_cpc": 82.56, "is": 34.5, "isr": 59.3, "isb": 6.2, "cost": 375443.99, "clicks": 12362, "aggression": 12}, "Aggregator": {"avg_cpc": 58.41, "is": 52.8, "isr": 40.2, "isb": 7.0, "cost": 165971.4, "clicks": 3063, "aggression": 6}, "Competitor": {"avg_cpc": 63.79, "is": 33.8, "isr": 64.7, "isb": 1.6, "cost": 59889.64, "clicks": 1144, "aggression": 10}, "Others": {"avg_cpc": 63.95, "is": 56.9, "isr": 37.3, "isb": 5.8, "cost": 167756.51, "clicks": 7917, "aggression": 14}}, "2026-04-26": {"Generic": {"avg_cpc": 73.86, "is": 32.4, "isr": 66.7, "isb": 0.8, "cost": 312938.24, "clicks": 17239, "aggression": 14}, "Aggregator": {"avg_cpc": 54.96, "is": 54.2, "isr": 44.3, "isb": 1.5, "cost": 126164.94, "clicks": 2673, "aggression": 5}, "Competitor": {"avg_cpc": 59.54, "is": 35.1, "isr": 64.3, "isb": 0.7, "cost": 39190.22, "clicks": 1093, "aggression": 11}, "Others": {"avg_cpc": 59.11, "is": 60.6, "isr": 39.4, "isb": 0.0, "cost": 125997.0, "clicks": 5532, "aggression": 12}}};
+const COMPETITORS_RAW={"google.com": {"pressure": "HIGH", "total_campaigns": 42, "categories": {"Aggregator": {"campaign_count": 11, "our_is": 58.4, "our_ati": 17.7, "our_ti": 54.6}, "Competitor": {"campaign_count": 10, "our_is": 37.1, "our_ati": 10.3, "our_ti": 32.4}, "Generic": {"campaign_count": 12, "our_is": 36.7, "our_ati": 10.3, "our_ti": 32.4}, "Others": {"campaign_count": 9, "our_is": 51.6, "our_ati": 15.8, "our_ti": 47.8}}}, "policybazaar.com": {"pressure": "HIGH", "total_campaigns": 47, "categories": {"Aggregator": {"campaign_count": 11, "our_is": 57.9, "our_ati": 17.0, "our_ti": 54.0}, "Generic": {"campaign_count": 25, "our_is": 37.2, "our_ati": 10.3, "our_ti": 33.9}, "Others": {"campaign_count": 9, "our_is": 52.9, "our_ati": 17.0, "our_ti": 49.3}, "Competitor": {"campaign_count": 2, "our_is": 46.9, "our_ati": 12.1, "our_ti": 41.9}}}, "policyx.com": {"pressure": "HIGH", "total_campaigns": 19, "categories": {"Aggregator": {"campaign_count": 11, "our_is": 57.9, "our_ati": 17.0, "our_ti": 54.0}, "Others": {"campaign_count": 8, "our_is": 55.3, "our_ati": 16.9, "our_ti": 51.5}}}, "trucompare.in": {"pressure": "HIGH", "total_campaigns": 18, "categories": {"Aggregator": {"campaign_count": 10, "our_is": 58.6, "our_ati": 17.7, "our_ti": 54.7}, "Others": {"campaign_count": 8, "our_is": 54.9, "our_ati": 16.7, "our_ti": 51.1}}}, "bajajgeneralinsurance.com": {"pressure": "HIGH", "total_campaigns": 40, "categories": {"Generic": {"campaign_count": 24, "our_is": 44.4, "our_ati": 10.4, "our_ti": 40.3}, "Competitor": {"campaign_count": 10, "our_is": 37.0, "our_ati": 10.3, "our_ti": 32.3}, "Others": {"campaign_count": 6, "our_is": 61.0, "our_ati": 25.2, "our_ti": 58.0}}}, "cardekho.com": {"pressure": "MEDIUM", "total_campaigns": 15, "categories": {"Generic": {"campaign_count": 14, "our_is": 24.4, "our_ati": 10.2, "our_ti": 22.7}, "Others": {"campaign_count": 1, "our_is": 26.7, "our_ati": 10.0, "our_ti": 23.5}}}, "cars24.com": {"pressure": "HIGH", "total_campaigns": 25, "categories": {"Generic": {"campaign_count": 20, "our_is": 32.7, "our_ati": 10.5, "our_ti": 30.2}, "Others": {"campaign_count": 5, "our_is": 31.3, "our_ati": 11.0, "our_ti": 28.0}}}, "godigit.com": {"pressure": "HIGH", "total_campaigns": 44, "categories": {"Generic": {"campaign_count": 25, "our_is": 38.8, "our_ati": 10.3, "our_ti": 35.3}, "Competitor": {"campaign_count": 10, "our_is": 37.1, "our_ati": 10.3, "our_ti": 32.4}, "Others": {"campaign_count": 9, "our_is": 51.6, "our_ati": 15.9, "our_ti": 47.8}}}, "hdfcergo.com": {"pressure": "HIGH", "total_campaigns": 44, "categories": {"Generic": {"campaign_count": 25, "our_is": 37.9, "our_ati": 10.3, "our_ti": 34.5}, "Competitor": {"campaign_count": 10, "our_is": 37.1, "our_ati": 10.3, "our_ti": 32.4}, "Others": {"campaign_count": 9, "our_is": 51.2, "our_ati": 15.6, "our_ti": 47.4}}}, "icicilombard.com": {"pressure": "HIGH", "total_campaigns": 44, "categories": {"Generic": {"campaign_count": 25, "our_is": 39.6, "our_ati": 10.3, "our_ti": 35.9}, "Competitor": {"campaign_count": 10, "our_is": 37.1, "our_ati": 10.3, "our_ti": 32.4}, "Others": {"campaign_count": 9, "our_is": 51.8, "our_ati": 16.1, "our_ti": 48.1}}}, "royalsundaram.in": {"pressure": "HIGH", "total_campaigns": 28, "categories": {"Generic": {"campaign_count": 17, "our_is": 43.9, "our_ati": 10.7, "our_ti": 40.4}, "Aggregator": {"campaign_count": 1, "our_is": 59.4, "our_ati": 11.7, "our_ti": 55.0}, "Competitor": {"campaign_count": 6, "our_is": 38.6, "our_ati": 10.7, "our_ti": 34.2}, "Others": {"campaign_count": 4, "our_is": 59.1, "our_ati": 19.9, "our_ti": 55.3}}}, "spinny.com": {"pressure": "HIGH", "total_campaigns": 25, "categories": {"Generic": {"campaign_count": 20, "our_is": 31.4, "our_ati": 10.5, "our_ti": 29.2}, "Others": {"campaign_count": 5, "our_is": 30.3, "our_ati": 10.4, "our_ti": 27.0}}}, "tataaig.com": {"pressure": "HIGH", "total_campaigns": 44, "categories": {"Generic": {"campaign_count": 25, "our_is": 37.0, "our_ati": 10.3, "our_ti": 33.7}, "Competitor": {"campaign_count": 10, "our_is": 37.1, "our_ati": 10.3, "our_ti": 32.4}, "Others": {"campaign_count": 9, "our_is": 51.3, "our_ati": 15.6, "our_ti": 47.5}}}, "zurichkotak.com": {"pressure": "HIGH", "total_campaigns": 34, "categories": {"Generic": {"campaign_count": 17, "our_is": 41.9, "our_ati": 10.4, "our_ti": 38.0}, "Competitor": {"campaign_count": 9, "our_is": 38.2, "our_ati": 10.4, "our_ti": 33.4}, "Others": {"campaign_count": 8, "our_is": 56.0, "our_ati": 19.5, "our_ti": 52.4}}}, "91wheels.com": {"pressure": "MEDIUM", "total_campaigns": 15, "categories": {"Generic": {"campaign_count": 13, "our_is": 22.5, "our_ati": 10.1, "our_ti": 21.1}, "Others": {"campaign_count": 2, "our_is": 30.4, "our_ati": 12.0, "our_ti": 27.3}}}, "sbigeneral.in": {"pressure": "HIGH", "total_campaigns": 28, "categories": {"Aggregator": {"campaign_count": 8, "our_is": 58.3, "our_ati": 17.7, "our_ti": 54.5}, "Competitor": {"campaign_count": 7, "our_is": 36.5, "our_ati": 10.2, "our_ti": 31.8}, "Generic": {"campaign_count": 7, "our_is": 40.1, "our_ati": 10.0, "our_ti": 35.2}, "Others": {"campaign_count": 6, "our_is": 59.0, "our_ati": 20.5, "our_ti": 55.5}}}, "shriramgi.com": {"pressure": "HIGH", "total_campaigns": 27, "categories": {"Competitor": {"campaign_count": 10, "our_is": 37.7, "our_ati": 10.4, "our_ti": 33.0}, "Generic": {"campaign_count": 12, "our_is": 38.6, "our_ati": 10.1, "our_ti": 34.3}, "Others": {"campaign_count": 5, "our_is": 58.7, "our_ati": 22.6, "our_ti": 55.4}}}, "indusindinsurance.com": {"pressure": "HIGH", "total_campaigns": 22, "categories": {"Competitor": {"campaign_count": 10, "our_is": 35.8, "our_ati": 10.1, "our_ti": 31.3}, "Generic": {"campaign_count": 12, "our_is": 42.1, "our_ati": 10.4, "our_ti": 38.2}}}, "axismaxlife.com": {"pressure": "LOW", "total_campaigns": 4, "categories": {"Generic": {"campaign_count": 4, "our_is": 36.0, "our_ati": 10.0, "our_ti": 31.2}}}, "sbilife.co.in": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 38.9, "our_ati": 10.0, "our_ti": 33.5}}}, "tataaia.com": {"pressure": "LOW", "total_campaigns": 4, "categories": {"Generic": {"campaign_count": 4, "our_is": 37.6, "our_ati": 10.0, "our_ti": 32.6}}}, "carwale.com": {"pressure": "MEDIUM", "total_campaigns": 15, "categories": {"Generic": {"campaign_count": 13, "our_is": 21.6, "our_ati": 10.1, "our_ti": 20.4}, "Others": {"campaign_count": 2, "our_is": 31.9, "our_ati": 12.8, "our_ti": 28.8}}}, "marutisuzuki.com": {"pressure": "MEDIUM", "total_campaigns": 8, "categories": {"Generic": {"campaign_count": 8, "our_is": 21.9, "our_ati": 10.1, "our_ti": 20.7}}}, "tatamotors.com": {"pressure": "MEDIUM", "total_campaigns": 9, "categories": {"Generic": {"campaign_count": 9, "our_is": 22.3, "our_ati": 10.1, "our_ti": 20.4}}}, "cartrade.com": {"pressure": "MEDIUM", "total_campaigns": 7, "categories": {"Generic": {"campaign_count": 7, "our_is": 24.3, "our_ati": 10.2, "our_ti": 23.3}}}, "nexaexperience.com": {"pressure": "MEDIUM", "total_campaigns": 8, "categories": {"Generic": {"campaign_count": 8, "our_is": 22.6, "our_ati": 10.2, "our_ti": 21.6}}}, "kia.com": {"pressure": "MEDIUM", "total_campaigns": 7, "categories": {"Generic": {"campaign_count": 7, "our_is": 22.4, "our_ati": 10.1, "our_ti": 21.0}}}, "skoda-auto.co.in": {"pressure": "MEDIUM", "total_campaigns": 6, "categories": {"Generic": {"campaign_count": 6, "our_is": 17.6, "our_ati": 10.0, "our_ti": 16.7}}}, "marutisuzukitruevalue.com": {"pressure": "LOW", "total_campaigns": 5, "categories": {"Others": {"campaign_count": 2, "our_is": 35.4, "our_ati": 14.6, "our_ti": 32.4}, "Generic": {"campaign_count": 3, "our_is": 30.2, "our_ati": 10.3, "our_ti": 28.1}}}, "gomechanic.in": {"pressure": "LOW", "total_campaigns": 5, "categories": {"Generic": {"campaign_count": 5, "our_is": 51.5, "our_ati": 11.1, "our_ti": 47.2}}}, "arenaofpanvel.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 25.9, "our_ati": 10.1, "our_ti": 25.1}}}, "hyundai.com": {"pressure": "LOW", "total_campaigns": 4, "categories": {"Generic": {"campaign_count": 4, "our_is": 26.6, "our_ati": 10.3, "our_ti": 25.2}}}, "ppsskoda.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 11.9, "our_ati": 10.0, "our_ti": 11.5}}}, "carvaidya.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 42.9, "our_ati": 11.5, "our_ti": 39.2}}}, "canarahsbclife.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Others": {"campaign_count": 1, "our_is": 80.5, "our_ati": 38.7, "our_ti": 78.2}}}, "cholainsurance.com": {"pressure": "HIGH", "total_campaigns": 19, "categories": {"Generic": {"campaign_count": 11, "our_is": 33.0, "our_ati": 10.0, "our_ti": 29.3}, "Competitor": {"campaign_count": 6, "our_is": 40.6, "our_ati": 11.1, "our_ti": 36.1}, "Others": {"campaign_count": 2, "our_is": 63.1, "our_ati": 28.8, "our_ti": 60.5}}}, "careinsurance.com": {"pressure": "LOW", "total_campaigns": 2, "categories": {"Generic": {"campaign_count": 1, "our_is": 38.9, "our_ati": 10.0, "our_ti": 33.5}, "Others": {"campaign_count": 1, "our_is": 80.5, "our_ati": 38.7, "our_ti": 78.2}}}, "libertyinsurance.in": {"pressure": "MEDIUM", "total_campaigns": 10, "categories": {"Generic": {"campaign_count": 4, "our_is": 45.3, "our_ati": 10.8, "our_ti": 41.2}, "Competitor": {"campaign_count": 4, "our_is": 42.3, "our_ati": 11.0, "our_ti": 37.5}, "Others": {"campaign_count": 2, "our_is": 63.7, "our_ati": 24.5, "our_ti": 60.4}}}, "iciciprulife.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 38.9, "our_ati": 10.0, "our_ti": 33.5}}}, "tataevcarshowroom.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 22.3, "our_ati": 10.0, "our_ti": 19.0}}}, "jeeplandmark.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 25.9, "our_ati": 10.1, "our_ti": 25.1}}}, "generalicentralinsurance.com": {"pressure": "MEDIUM", "total_campaigns": 7, "categories": {"Generic": {"campaign_count": 1, "our_is": 30.5, "our_ati": 10.0, "our_ti": 26.3}, "Aggregator": {"campaign_count": 3, "our_is": 60.8, "our_ati": 21.3, "our_ti": 56.7}, "Others": {"campaign_count": 2, "our_is": 63.1, "our_ati": 28.8, "our_ti": 60.5}, "Competitor": {"campaign_count": 1, "our_is": 49.1, "our_ati": 12.4, "our_ti": 44.2}}}, "nivabupa.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Others": {"campaign_count": 1, "our_is": 80.5, "our_ati": 38.7, "our_ti": 78.2}}}, "licindia.in": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 38.9, "our_ati": 10.0, "our_ti": 33.5}}}, "adityabirlacapital.com": {"pressure": "LOW", "total_campaigns": 4, "categories": {"Others": {"campaign_count": 1, "our_is": 80.5, "our_ati": 38.7, "our_ti": 78.2}, "Competitor": {"campaign_count": 3, "our_is": 33.2, "our_ati": 10.0, "our_ti": 29.3}}}, "arenaofkurla.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 25.9, "our_ati": 10.1, "our_ti": 25.1}}}, "nissan.in": {"pressure": "LOW", "total_campaigns": 3, "categories": {"Generic": {"campaign_count": 3, "our_is": 24.0, "our_ati": 10.1, "our_ti": 23.1}}}, "audiapprovedplus.in": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 42.9, "our_ati": 11.5, "our_ti": 39.2}}}, "mymotor.in": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 53.0, "our_ati": 10.0, "our_ti": 46.3}}}, "hondacarindia.com": {"pressure": "LOW", "total_campaigns": 3, "categories": {"Generic": {"campaign_count": 3, "our_is": 23.9, "our_ati": 10.1, "our_ti": 23.1}}}, "galaxyhealth.com": {"pressure": "MEDIUM", "total_campaigns": 6, "categories": {"Aggregator": {"campaign_count": 3, "our_is": 62.9, "our_ati": 17.8, "our_ti": 59.0}, "Competitor": {"campaign_count": 1, "our_is": 31.0, "our_ati": 10.0, "our_ti": 27.2}, "Others": {"campaign_count": 2, "our_is": 70.2, "our_ati": 28.3, "our_ti": 67.3}}}, "arenaofandherieast.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 25.9, "our_ati": 10.1, "our_ti": 25.1}}}, "citroen.in": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 30.0, "our_ati": 10.5, "our_ti": 28.9}}}, "rangerover.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 25.9, "our_ati": 10.1, "our_ti": 25.1}}}, "capitalkia.in": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 30.1, "our_ati": 10.4, "our_ti": 28.7}}}, "carosa.in": {"pressure": "LOW", "total_campaigns": 2, "categories": {"Generic": {"campaign_count": 2, "our_is": 43.0, "our_ati": 10.7, "our_ti": 39.0}}}, "truebil.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 42.9, "our_ati": 11.5, "our_ti": 39.2}}}, "mahavirskoda.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 11.9, "our_ati": 10.0, "our_ti": 11.5}}}, "volkswagen.co.in": {"pressure": "LOW", "total_campaigns": 4, "categories": {"Generic": {"campaign_count": 4, "our_is": 23.4, "our_ati": 10.1, "our_ti": 22.4}}}, "manipalcigna.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Others": {"campaign_count": 1, "our_is": 80.5, "our_ati": 38.7, "our_ti": 78.2}}}, "tejpal-skoda-showroom-thane.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 25.9, "our_ati": 10.1, "our_ti": 25.1}}}, "indusmotor.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 30.1, "our_ati": 10.4, "our_ti": 28.7}}}, "toyotabharat.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 30.0, "our_ati": 10.5, "our_ti": 28.9}}}, "gobumpr.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 56.7, "our_ati": 10.0, "our_ti": 51.8}}}, "vivahonda.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 25.9, "our_ati": 10.1, "our_ti": 25.1}}}, "paytm.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Others": {"campaign_count": 1, "our_is": 80.5, "our_ati": 38.7, "our_ti": 78.2}}}, "regentskoda.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 25.9, "our_ati": 10.1, "our_ti": 25.1}}}, "vvcmahindra.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 11.9, "our_ati": 10.0, "our_ti": 11.5}}}, "bank.in": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Others": {"campaign_count": 1, "our_is": 80.5, "our_ati": 38.7, "our_ti": 78.2}}}, "mahindraelectricsuv.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 25.9, "our_ati": 10.1, "our_ti": 25.1}}}, "apple.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 30.5, "our_ati": 10.0, "our_ti": 26.3}}}, "lifenavi.com": {"pressure": "LOW", "total_campaigns": 1, "categories": {"Generic": {"campaign_count": 1, "our_is": 42.9, "our_ati": 11.5, "our_ti": 39.2}}}};
+const CAMPAIGNS_RAW=[{"campaign": "Car_Fresh_NU_Aggregator_Google_Search_CPC_Bengaluru_Revenue_Growth_Web", "category": "Aggregator", "is": 65.5, "isr": 23.9, "isb": 10.7, "cs": 24.5, "ati": 21.2, "ti": 61.9, "cpc": 113.74, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_Generic_Google_Search_CPC_Bengaluru_Revenue_Growth_Web", "category": "Generic", "is": 54.0, "isr": 32.1, "isb": 14.0, "cs": 28.3, "ati": 15.2, "ti": 51.1, "cpc": 215.49, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_Generic_Google_Search_CPC_Mumbai_Revenue_Growth_Web", "category": "Generic", "is": 44.7, "isr": 46.0, "isb": 9.3, "cs": 23.0, "ati": 10.0, "ti": 42.3, "cpc": 177.87, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Generic_Google_Search_CPC_Delhi_NCR_Revenue_Growth_Web", "category": "Generic", "is": 54.8, "isr": 34.4, "isb": 10.7, "cs": 24.1, "ati": 10.2, "ti": 51.5, "cpc": 162.65, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_Generic_Google_Search_CPC_Chennai_Revenue_Growth_Web", "category": "Generic", "is": 48.4, "isr": 40.8, "isb": 10.8, "cs": 21.5, "ati": 10.0, "ti": 44.6, "cpc": 145.23, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_Generic_Google_Search_CPC_Hyderabad_Revenue_Growth_Web", "category": "Generic", "is": 56.7, "isr": 33.9, "isb": 9.4, "cs": 23.5, "ati": 10.0, "ti": 51.8, "cpc": 171.42, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_Search_CPC_Mumbai_Revenue_Growth_Web", "category": "Aggregator", "is": 36.9, "isr": 38.9, "isb": 24.2, "cs": 16.1, "ati": 10.8, "ti": 32.9, "cpc": 96.47, "rec": "Hold / Reduce"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_Search_CPC_Hyderabad_Revenue_Growth_Web", "category": "Aggregator", "is": 52.1, "isr": 27.1, "isb": 20.9, "cs": 13.4, "ati": 10.8, "ti": 48.0, "cpc": 98.47, "rec": "Hold / Reduce"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_Search_CPC_Pune_Revenue_Growth_Web", "category": "Aggregator", "is": 65.8, "isr": 10.6, "isb": 23.6, "cs": 20.5, "ati": 19.7, "ti": 62.2, "cpc": 96.83, "rec": "Hold / Reduce"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_Search_CPC_Delhi_NCR_Revenue_Growth_Web", "category": "Aggregator", "is": 65.7, "isr": 11.9, "isb": 22.4, "cs": 23.7, "ati": 23.1, "ti": 62.4, "cpc": 94.1, "rec": "Hold / Reduce"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_Search_CPC_Chennai_Revenue_Growth_Web", "category": "Aggregator", "is": 59.4, "isr": 21.6, "isb": 18.9, "cs": 14.5, "ati": 11.7, "ti": 55.0, "cpc": 82.37, "rec": "Increase Budget"}, {"campaign": "Car_Fresh_NU_Competitior_Google_Search_CPC_Delhi_NCR_Revenue_Growth_Web", "category": "Competitor", "is": 40.1, "isr": 45.1, "isb": 14.8, "cs": 15.4, "ati": 10.2, "ti": 35.2, "cpc": 107.96, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_Competitior_Google_Search_CPC_Mumbai_Revenue_Growth_Web", "category": "Competitor", "is": 32.9, "isr": 61.0, "isb": 6.1, "cs": 15.3, "ati": 10.0, "ti": 28.8, "cpc": 127.06, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Competitior_Google_Search_CPC_Hyderabad_Revenue_Growth_Web", "category": "Competitor", "is": 36.8, "isr": 53.6, "isb": 9.6, "cs": 16.5, "ati": 10.1, "ti": 32.3, "cpc": 123.11, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Competitior_Google_Search_CPC_Chennai_Revenue_Growth_Web", "category": "Competitor", "is": 31.0, "isr": 58.3, "isb": 10.7, "cs": 12.4, "ati": 10.0, "ti": 27.2, "cpc": 103.81, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_Competitior_Google_Search_CPC_Pune_Revenue_Growth_Web", "category": "Competitor", "is": 39.1, "isr": 51.2, "isb": 9.7, "cs": 14.9, "ati": 10.0, "ti": 34.2, "cpc": 115.53, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Competitior_Google_Search_CPC_Bengaluru_Revenue_Growth_Web", "category": "Competitor", "is": 40.9, "isr": 51.1, "isb": 8.0, "cs": 16.8, "ati": 10.3, "ti": 35.9, "cpc": 125.21, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Generic_Google_Search_CPC_Kolkata_Revenue_Growth_Web", "category": "Generic", "is": 53.0, "isr": 35.1, "isb": 11.9, "cs": 17.3, "ati": 10.0, "ti": 46.3, "cpc": 128.16, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_Generic_Google_Search_CPC_Gujarat_Clust_Revenue_Growth_Web", "category": "Generic", "is": 51.8, "isr": 34.1, "isb": 14.2, "cs": 18.7, "ati": 10.0, "ti": 46.3, "cpc": 141.04, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_Competitior_Google_Search_CPC_Kolkata_Revenue_Growth_Web", "category": "Competitor", "is": 32.6, "isr": 57.0, "isb": 10.4, "cs": 13.0, "ati": 10.0, "ti": 28.9, "cpc": 97.94, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_Search_CPC_Gujarat_Clust_Revenue_Growth_Web", "category": "Aggregator", "is": 57.4, "isr": 6.2, "isb": 36.5, "cs": 16.6, "ati": 16.2, "ti": 54.3, "cpc": 62.95, "rec": "Hold / Reduce"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_Search_CPC_Kolkata_Revenue_Growth_Web", "category": "Aggregator", "is": 51.5, "isr": 28.1, "isb": 20.4, "cs": 11.5, "ati": 10.0, "ti": 47.2, "cpc": 71.24, "rec": "Hold / Reduce"}, {"campaign": "Car_Fresh_NU_Competitior_Google_Search_CPC_Gujarat_Clust_Revenue_Growth_Web", "category": "Competitor", "is": 35.8, "isr": 52.3, "isb": 11.9, "cs": 11.2, "ati": 10.0, "ti": 30.2, "cpc": 80.88, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_Generic_Google_Search_CPC_All_Lateral_Revenue_Growth_Web", "category": "Generic", "is": 38.9, "isr": 52.1, "isb": 8.9, "cs": 19.6, "ati": 10.0, "ti": 33.5, "cpc": 55.55, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Generic_Google_Search_CPC_Pune_Revenue_Growth_Web", "category": "Generic", "is": 58.3, "isr": 28.5, "isb": 13.1, "cs": 22.3, "ati": 10.0, "ti": 54.8, "cpc": 174.41, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_Generic_Google_Search_CPC_All_OD_Revenue_Growth_Web", "category": "Generic", "is": 43.1, "isr": 56.9, "isb": 0.0, "cs": 19.5, "ati": 10.0, "ti": 38.8, "cpc": 68.61, "rec": "Increase Bids"}, {"campaign": "Car_New_NU_Generic_Google_PMAX_CPC_Top8_Revenue_Growth_Web", "category": "Generic", "is": 20.4, "isr": 73.3, "isb": 6.3, "cs": 11.0, "ati": 0.0, "ti": 0.0, "cpc": 7.01, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Generic_Google_Search_CPC_All_Car_Model_Revenue_Growth_Web", "category": "Generic", "is": 22.3, "isr": 61.0, "isb": 16.7, "cs": 11.8, "ati": 10.0, "ti": 19.0, "cpc": 88.07, "rec": "Increase Budget"}, {"campaign": "Car_Fresh_NU_Generic_Google_Search_CPC_All_Intent_Revenue_Growth_Web", "category": "Generic", "is": 30.6, "isr": 63.3, "isb": 6.1, "cs": 17.0, "ati": 10.0, "ti": 26.8, "cpc": 99.62, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Competitior_Google_Search_CPC_Next16_Revenue_Growth_Web", "category": "Competitor", "is": 32.5, "isr": 53.8, "isb": 13.7, "cs": 11.5, "ati": 10.0, "ti": 27.1, "cpc": 65.51, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_Generic_Google_Search_CPC_Next16_Revenue_Growth_Web", "category": "Generic", "is": 44.5, "isr": 50.4, "isb": 5.1, "cs": 14.3, "ati": 10.0, "ti": 36.5, "cpc": 93.7, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_PMAX_CPC_Delhi_NCR_Revenue_Growth_Web", "category": "Aggregator", "is": 37.9, "isr": 53.3, "isb": 8.8, "cs": 12.8, "ati": 0.0, "ti": 0.0, "cpc": 21.7, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_PMAX_CPC_Mumbai_Revenue_Growth_Web", "category": "Aggregator", "is": 36.2, "isr": 58.4, "isb": 5.5, "cs": 12.6, "ati": 0.0, "ti": 0.0, "cpc": 31.3, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_PMAX_CPC_Hyderabad_Revenue_Growth_Web", "category": "Aggregator", "is": 31.5, "isr": 60.9, "isb": 7.6, "cs": 12.5, "ati": 0.0, "ti": 0.0, "cpc": 25.09, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_PMAX_CPC_Chennai_Revenue_Growth_Web", "category": "Aggregator", "is": 29.5, "isr": 66.5, "isb": 4.0, "cs": 16.6, "ati": 0.0, "ti": 0.0, "cpc": 24.06, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_PMAX_CPC_Pune_Revenue_Growth_Web", "category": "Aggregator", "is": 34.1, "isr": 61.6, "isb": 4.3, "cs": 15.7, "ati": 0.0, "ti": 0.0, "cpc": 24.6, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_PMAX_CPC_Bengaluru_Revenue_Growth_Web", "category": "Aggregator", "is": 47.0, "isr": 47.6, "isb": 5.4, "cs": 14.6, "ati": 0.0, "ti": 0.0, "cpc": 30.59, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_PMAX_CPC_Gujarat_Clust_Revenue_Growth_Web", "category": "Aggregator", "is": 55.2, "isr": 40.4, "isb": 4.4, "cs": 12.9, "ati": 0.0, "ti": 0.0, "cpc": 19.1, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Generic_Google_PMAX_CPC_Bengaluru_Revenue_Growth_Web", "category": "Generic", "is": 53.5, "isr": 46.4, "isb": 0.1, "cs": 18.7, "ati": 0.0, "ti": 0.0, "cpc": 36.38, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Generic_Google_PMAX_CPC_Pune_Revenue_Growth_Web", "category": "Generic", "is": 22.5, "isr": 71.9, "isb": 5.5, "cs": 19.3, "ati": 0.0, "ti": 0.0, "cpc": 10.12, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Generic_Google_PMAX_CPC_Delhi_NCR_Revenue_Growth_Web", "category": "Generic", "is": 27.4, "isr": 68.2, "isb": 4.4, "cs": 17.0, "ati": 0.0, "ti": 0.0, "cpc": 29.39, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Generic_Google_PMAX_CPC_Chennai_Revenue_Growth_Web", "category": "Generic", "is": 27.5, "isr": 69.1, "isb": 3.4, "cs": 19.6, "ati": 0.0, "ti": 0.0, "cpc": 22.68, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Generic_Google_PMAX_CPC_Gujarat_Clust_Revenue_Growth_Web", "category": "Generic", "is": 20.1, "isr": 73.0, "isb": 6.9, "cs": 14.0, "ati": 0.0, "ti": 0.0, "cpc": 13.49, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Generic_Google_PMAX_CPC_Mumbai_Revenue_Growth_Web", "category": "Generic", "is": 24.4, "isr": 71.0, "isb": 4.6, "cs": 20.5, "ati": 0.0, "ti": 0.0, "cpc": 55.21, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Generic_Google_PMAX_CPC_Hyderabad_Revenue_Growth_Web", "category": "Generic", "is": 20.7, "isr": 74.1, "isb": 5.2, "cs": 16.5, "ati": 0.0, "ti": 0.0, "cpc": 30.4, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Competitior_Google_PMAX_CPC_Delhi_NCR_Revenue_Growth_Web", "category": "Competitor", "is": 27.0, "isr": 70.1, "isb": 2.9, "cs": 12.7, "ati": 0.0, "ti": 0.0, "cpc": 18.53, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Competitior_Google_PMAX_CPC_Pune_Revenue_Growth_Web", "category": "Competitor", "is": 23.9, "isr": 75.0, "isb": 1.2, "cs": 11.7, "ati": 0.0, "ti": 0.0, "cpc": 16.0, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Competitior_Google_PMAX_CPC_Chennai_Revenue_Growth_Web", "category": "Competitor", "is": 23.8, "isr": 75.1, "isb": 1.1, "cs": 12.7, "ati": 0.0, "ti": 0.0, "cpc": 18.91, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Competitior_Google_PMAX_CPC_Bengaluru_Revenue_Growth_Web", "category": "Competitor", "is": 28.3, "isr": 70.6, "isb": 1.1, "cs": 15.9, "ati": 0.0, "ti": 0.0, "cpc": 63.23, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Competitior_Google_PMAX_CPC_Mumbai_Revenue_Growth_Web", "category": "Competitor", "is": 19.3, "isr": 74.2, "isb": 6.5, "cs": 17.6, "ati": 0.0, "ti": 0.0, "cpc": 23.8, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Competitior_Google_PMAX_CPC_Hyderabad_Revenue_Growth_Web", "category": "Competitor", "is": 24.1, "isr": 73.5, "isb": 2.4, "cs": 12.8, "ati": 0.0, "ti": 0.0, "cpc": 28.28, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Competitior_Google_PMAX_CPC_Gujarat_Clust_Revenue_Growth_Web", "category": "Competitor", "is": 23.9, "isr": 70.8, "isb": 5.3, "cs": 11.2, "ati": 0.0, "ti": 0.0, "cpc": 16.42, "rec": "Increase Bids"}, {"campaign": "Car_New_NU_Generic_Google_Search_CPC_Mumbai_Revenue_Growth_Web", "category": "Generic", "is": 25.9, "isr": 36.6, "isb": 37.5, "cs": 21.7, "ati": 10.1, "ti": 25.1, "cpc": 175.52, "rec": "Hold / Reduce"}, {"campaign": "Car_New_NU_Generic_Google_Search_CPC_Chennai_Revenue_Growth_Web", "category": "Generic", "is": 30.1, "isr": 68.4, "isb": 1.5, "cs": 30.8, "ati": 10.4, "ti": 28.7, "cpc": 131.7, "rec": "Increase Bids"}, {"campaign": "Car_New_NU_Generic_Google_Search_CPC_Hyderabad_Revenue_Growth_Web", "category": "Generic", "is": 11.9, "isr": 51.4, "isb": 37.8, "cs": 12.5, "ati": 10.0, "ti": 11.5, "cpc": 177.58, "rec": "Hold / Reduce"}, {"campaign": "Car_New_NU_Generic_Google_Search_CPC_Bengaluru_Revenue_Growth_Web", "category": "Generic", "is": 13.3, "isr": 81.7, "isb": 5.0, "cs": 21.4, "ati": 10.0, "ti": 12.4, "cpc": 187.02, "rec": "Increase Bids"}, {"campaign": "Car_New_NU_Generic_Google_Search_CPC_Pune_Revenue_Growth_Web", "category": "Generic", "is": 21.9, "isr": 74.7, "isb": 3.4, "cs": 28.2, "ati": 10.0, "ti": 20.9, "cpc": 140.98, "rec": "Increase Bids"}, {"campaign": "Car_New_NU_Generic_Google_Search_CPC_Delhi_NCR_Revenue_Growth_Web", "category": "Generic", "is": 14.8, "isr": 54.5, "isb": 31.1, "cs": 16.3, "ati": 10.0, "ti": 14.1, "cpc": 166.12, "rec": "Hold / Reduce"}, {"campaign": "Car_New_NU_Generic_Google_Search_CPC_Gujarat_Clust_Revenue_Growth_Web", "category": "Generic", "is": 30.0, "isr": 52.0, "isb": 18.3, "cs": 21.9, "ati": 10.5, "ti": 28.9, "cpc": 112.88, "rec": "Increase Budget"}, {"campaign": "Car_Fresh_NU_Generic_Google_Search_CPC_Top8_Car_Model_SUV_Revenue_Growth_Web", "category": "Generic", "is": 19.9, "isr": 61.5, "isb": 18.6, "cs": 12.9, "ati": 10.0, "ti": 18.1, "cpc": 88.46, "rec": "Increase Budget"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_Search_CPC_Next16_Performing_Revenue_Growth_Web", "category": "Aggregator", "is": 55.4, "isr": 13.8, "isb": 30.7, "cs": 14.7, "ati": 14.0, "ti": 51.0, "cpc": 46.32, "rec": "Hold / Reduce"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_Search_CPC_Next16_Non_Performing_Revenue_Growth_Web", "category": "Aggregator", "is": 59.8, "isr": 24.0, "isb": 16.2, "cs": 16.3, "ati": 12.8, "ti": 54.4, "cpc": 43.65, "rec": "Increase Budget"}, {"campaign": "Car_Fresh_NU_Generic_Google_PMAX_CPC_All_DSA_Revenue_Growth_Web", "category": "Generic", "is": 10.5, "isr": 79.3, "isb": 10.8, "cs": 13.5, "ati": 0.0, "ti": 0.0, "cpc": 6.45, "rec": "Monitor"}, {"campaign": "Car_New_NU_Generic_Google_PMAX_CPC_Chennai_Revenue_Growth_Web", "category": "Generic", "is": 19.8, "isr": 75.7, "isb": 4.7, "cs": 13.2, "ati": 0.0, "ti": 0.0, "cpc": 18.57, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Generic_Google_PMAX_CPC_Kolkata_Revenue_Growth_Web", "category": "Generic", "is": 24.7, "isr": 71.4, "isb": 3.8, "cs": 16.0, "ati": 0.0, "ti": 0.0, "cpc": 28.14, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Generic_Google_PMAX_CPC_Next16_Revenue_Growth_Web", "category": "Generic", "is": 21.2, "isr": 73.5, "isb": 5.3, "cs": 15.0, "ati": 0.0, "ti": 0.0, "cpc": 14.74, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Competitior_Google_PMAX_CPC_Next16_Revenue_Growth_Web", "category": "Competitor", "is": 23.5, "isr": 71.8, "isb": 4.7, "cs": 9.7, "ati": 0.0, "ti": 0.0, "cpc": 11.71, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Competitior_Google_PMAX_CPC_Kolkata_Revenue_Growth_Web", "category": "Competitor", "is": 23.5, "isr": 72.8, "isb": 3.7, "cs": 11.2, "ati": 0.0, "ti": 0.0, "cpc": 16.11, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_PMAX_CPC_Kolkata_Revenue_Growth_Web", "category": "Aggregator", "is": 40.8, "isr": 53.5, "isb": 5.7, "cs": 12.4, "ati": 0.0, "ti": 0.0, "cpc": 27.31, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Aggregator_Google_PMAX_CPC_Next16_Revenue_Growth_Web", "category": "Aggregator", "is": 46.4, "isr": 42.5, "isb": 11.1, "cs": 10.4, "ati": 0.0, "ti": 0.0, "cpc": 15.12, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_Generic_Google_PMAX_CPC_Top8_NCA_Revenue_Growth_Web", "category": "Generic", "is": 24.9, "isr": 72.1, "isb": 2.9, "cs": 15.3, "ati": 0.0, "ti": 0.0, "cpc": 9.46, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Generic_Google_PMAX_CPC_Top8_EV_Revenue_Growth_Web", "category": "Generic", "is": 22.0, "isr": 71.0, "isb": 7.0, "cs": 17.1, "ati": 0.0, "ti": 0.0, "cpc": 22.64, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Generic_Google_PMAX_CPC_Next16_NCA_Revenue_Growth_Web", "category": "Generic", "is": 23.8, "isr": 68.5, "isb": 7.7, "cs": 13.3, "ati": 0.0, "ti": 0.0, "cpc": 12.14, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_All_Google_Search_CPC_All_Car_Payment_Revenue_Growth_Web", "category": "Others", "is": 60.3, "isr": 30.9, "isb": 8.8, "cs": 27.1, "ati": 18.3, "ti": 56.7, "cpc": 93.7, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_All_Google_Search_CPC_All_Other_LOB_Payment_Revenue_Growth_Web", "category": "Others", "is": 51.7, "isr": 36.4, "isb": 11.8, "cs": 20.3, "ati": 11.9, "ti": 47.2, "cpc": 92.01, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_All_Google_Search_CPC_All_VAS_Embedded_Revenue_Growth_Web", "category": "Others", "is": 48.2, "isr": 43.1, "isb": 8.7, "cs": 19.5, "ati": 10.9, "ti": 44.1, "cpc": 79.63, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_All_Google_Search_CPC_All_Other_LOB_Quotes_Revenue_Growth_Web", "category": "Others", "is": 45.8, "isr": 42.9, "isb": 11.3, "cs": 17.4, "ati": 10.1, "ti": 41.0, "cpc": 64.61, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_All_Google_Search_CPC_Top8_Car_Quotes_T91_T365_Revenue_Growth_Web", "category": "Others", "is": 60.6, "isr": 38.5, "isb": 0.9, "cs": 26.1, "ati": 15.5, "ti": 56.7, "cpc": 79.96, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_All_Google_Search_CPC_Next16_Car_Quotes_T91_T365_Revenue_Growth_Web", "category": "Others", "is": 46.3, "isr": 14.5, "isb": 39.2, "cs": 22.5, "ati": 19.1, "ti": 43.4, "cpc": 73.05, "rec": "Hold / Reduce"}, {"campaign": "Car_Fresh_NU_All_Google_Search_CPC_Top8_Hinglish_Revenue_Growth_Web", "category": "Others", "is": 26.7, "isr": 61.5, "isb": 11.8, "cs": 12.2, "ati": 10.0, "ti": 23.5, "cpc": 72.46, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_Third_Generic_Google_Search_CPC_Next16_Revenue_Growth_Web", "category": "Generic", "is": 30.5, "isr": 30.6, "isb": 38.9, "cs": 11.5, "ati": 10.0, "ti": 26.3, "cpc": 48.53, "rec": "Hold / Reduce"}, {"campaign": "Car_Fresh_NU_Third_Generic_Google_Search_CPC_Top8_Revenue_Growth_Web", "category": "Generic", "is": 33.6, "isr": 34.1, "isb": 32.3, "cs": 14.2, "ati": 10.0, "ti": 30.1, "cpc": 68.4, "rec": "Hold / Reduce"}, {"campaign": "Car_Fresh_NU_Third_Generic_Google_Search_CPC_Top8_Lateral_Revenue_Growth_Web", "category": "Generic", "is": 47.0, "isr": 37.9, "isb": 15.1, "cs": 18.4, "ati": 10.0, "ti": 42.6, "cpc": 70.57, "rec": "Increase Budget"}, {"campaign": "Car_Fresh_NU_All_Google_Search_CPC_Generic_PPED_Revenue_Growth_Web", "category": "Generic", "is": 42.9, "isr": 32.1, "isb": 25.1, "cs": 18.8, "ati": 11.5, "ti": 39.2, "cpc": 142.84, "rec": "Hold / Reduce"}, {"campaign": "Car_Fresh_NU_All_Google_Search_CPC_Aggregator_PPED_Revenue_Growth_Web", "category": "Aggregator", "is": 67.2, "isr": 10.9, "isb": 22.0, "cs": 35.2, "ati": 37.0, "ti": 64.8, "cpc": 106.54, "rec": "Hold / Reduce"}, {"campaign": "Car_Fresh_NU_All_Google_Search_CPC_Competitor_PPED_Revenue_Growth_Web", "category": "Competitor", "is": 49.1, "isr": 21.9, "isb": 29.0, "cs": 18.3, "ati": 12.4, "ti": 44.2, "cpc": 129.16, "rec": "Hold / Reduce"}, {"campaign": "Car_Fresh_NU_All_Google_Search_CPC_All_RLSA_Carinfo_PPED_Next16_Revenue_Growth_Web", "category": "Others", "is": 80.5, "isr": 18.1, "isb": 1.4, "cs": 21.6, "ati": 38.7, "ti": 78.2, "cpc": 105.77, "rec": "Hold / Reduce"}, {"campaign": "Car_Fresh_NU_All_Google_Search_CPC_All_RLSA_Carinfo_PPED_Top8_Revenue_Growth_Web", "category": "Others", "is": 58.3, "isr": 24.7, "isb": 17.0, "cs": 26.1, "ati": 19.9, "ti": 54.6, "cpc": 104.39, "rec": "Increase Budget"}, {"campaign": "Car_Fresh_NU_Generic_Google_PMAX_CPC_Top8_Retention_Revenue_Growth_Web", "category": "Generic", "is": 25.2, "isr": 72.6, "isb": 2.2, "cs": 21.8, "ati": 0.0, "ti": 0.0, "cpc": 21.97, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_Generic_Google_PMAX_CPC_Top8_PinaclePincodes_Revenue_Growth_Web", "category": "Generic", "is": 22.4, "isr": 74.4, "isb": 3.2, "cs": 18.2, "ati": 0.0, "ti": 0.0, "cpc": 32.76, "rec": "Increase Bids"}, {"campaign": "Car_Fresh_NU_PartnershipAds_1p_Winback_InMarket_PPED", "category": "Others", "is": null, "isr": null, "isb": null, "cs": null, "ati": null, "ti": null, "cpc": 28.87, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_PartnershipAds_Carinfo_InMarket_PPED", "category": "Others", "is": null, "isr": null, "isb": null, "cs": null, "ati": null, "ti": null, "cpc": 27.93, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_PartnershipAds_Top5Cities", "category": "Others", "is": null, "isr": null, "isb": null, "cs": null, "ati": null, "ti": null, "cpc": 15.03, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_PartnershipAds_Top5Cities_ImageAds", "category": "Others", "is": null, "isr": null, "isb": null, "cs": null, "ati": null, "ti": null, "cpc": 39.22, "rec": "Monitor"}, {"campaign": "Car_Fresh_NU_PartnershipAds_Top5Cities_ShortsOnly", "category": "Others", "is": null, "isr": null, "isb": null, "cs": null, "ati": null, "ti": null, "cpc": 32.03, "rec": "Monitor"}];
+
+const CAT_COLORS={Generic:'#1a5fb4',Aggregator:'#2d6a2d',Competitor:'#a32020',Others:'#7a4a00'};
+const ALL_DATES=Object.keys(DAILY_CAT).sort();
+const DATE_7D_START='2026-04-20';
+
+let range='7d', globalCat='All', tableCat='All';
+let charts={};
+
+function activeDates(){
+  return range==='7d' ? ALL_DATES.filter(d=>d>=DATE_7D_START) : ALL_DATES;
+}
+
+function f1(v){return v==null?'—':v.toFixed(1)+'%';}
+function pb(p){
+  if(p==='HIGH') return '<span class="badge bh">HIGH</span>';
+  if(p==='MEDIUM') return '<span class="badge bm">MEDIUM</span>';
+  return '<span class="badge bl">LOW</span>';
+}
+function catBadge(c){
+  const m={Generic:'bg-g',Aggregator:'bg-a',Competitor:'bg-c',Others:'bg-o'};
+  return `<span class="badge ${m[c]||''}">${c}</span>`;
+}
+
+function getSnapshotMetrics(){
+  const dates=activeDates();
+  const cats=globalCat==='All' ? ['Generic','Aggregator','Competitor','Others'] : [globalCat];
+  let isArr=[],isrArr=[],isbArr=[],cpcArr=[];
+  for(const d of dates){
+    for(const cat of cats){
+      const cd=DAILY_CAT[d]?.[cat];
+      if(!cd) continue;
+      if(cd.is!=null) isArr.push(cd.is);
+      if(cd.isr!=null) isrArr.push(cd.isr);
+      if(cd.isb!=null) isbArr.push(cd.isb);
+      if(cd.avg_cpc!=null) cpcArr.push(cd.avg_cpc);
+    }
+  }
+  const avg=arr=>arr.length?(arr.reduce((a,b)=>a+b,0)/arr.length):null;
+  return {is:avg(isArr),isr:avg(isrArr),isb:avg(isbArr),cpc:avg(cpcArr),days:dates.length};
+}
+
+function renderSnapshot(){
+  const m=getSnapshotMetrics();
+  const label=range='7d'?'7-day avg':'30-day avg';
+  const catLabel=globalCat==='All'?'all categories':globalCat+' campaigns';
+  document.getElementById('snapIS').textContent=m.is!=null?m.is.toFixed(1)+'%':'—';
+  document.getElementById('snapISSub').textContent=label+' · '+catLabel;
+  document.getElementById('snapISR').textContent=m.isr!=null?m.isr.toFixed(1)+'%':'—';
+  document.getElementById('snapISB').textContent=m.isb!=null?m.isb.toFixed(1)+'%':'—';
+  document.getElementById('snapCPC').textContent=m.cpc!=null?'₹'+Math.round(m.cpc):'—';
+  document.getElementById('snapCPCSub').textContent=catLabel;
+  // header
+  const dates=activeDates();
+  const start=dates[0], end=dates[dates.length-1];
+  const fmt=d=>{const [y,mo,dy]=d.split('-');const mo_=new Date(y,mo-1).toLocaleString('en',{month:'short'});return mo_+' '+parseInt(dy);};
+  document.getElementById('hdrPeriod').textContent=fmt(start)+'–'+fmt(end)+', '+end.slice(0,4);
+}
+
+function renderCpcChart(){
+  const dates=activeDates();
+  const labels=dates.map(d=>d.slice(5));
+  const cats=globalCat==='All'?['Generic','Aggregator','Competitor','Others']:[globalCat];
+  const cpcData=dates.map(d=>{
+    const vals=cats.map(c=>DAILY_CAT[d]?.[c]?.avg_cpc).filter(v=>v!=null);
+    return vals.length?Math.round(vals.reduce((a,b)=>a+b,0)/vals.length):null;
+  });
+  const aggData=dates.map(d=>{
+    const vals=cats.map(c=>DAILY_CAT[d]?.[c]?.aggression||0);
+    return Math.max(...vals);
+  });
+  const color=globalCat==='All'?'#1a5fb4':CAT_COLORS[globalCat];
+  document.getElementById('cpcSwatch').style.background=color;
+  const pill=document.getElementById('cpcPill');
+  if(globalCat==='All'){pill.style.display='none';}
+  else{pill.style.display='';pill.className='badge bg-'+globalCat.toLowerCase();pill.textContent=globalCat;}
+  if(charts.cpc) charts.cpc.destroy();
+  charts.cpc=new Chart(document.getElementById('cpcChart'),{
+    data:{labels,datasets:[
+      {type:'line',data:cpcData,borderColor:color,backgroundColor:color+'18',yAxisID:'y',tension:.35,pointRadius:3,borderWidth:2,pointBackgroundColor:color,fill:true},
+      {type:'line',data:aggData,borderColor:'#a32020',backgroundColor:'transparent',yAxisID:'y2',tension:.35,pointRadius:3,borderDash:[5,3],borderWidth:1.5,pointBackgroundColor:'#a32020'}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{
+        y:{position:'left',ticks:{callback:v=>'₹'+v,font:{size:10,family:'DM Mono, monospace'}},grid:{color:'rgba(0,0,0,0.04)'}},
+        y2:{position:'right',min:0,max:20,ticks:{font:{size:10}},grid:{drawOnChartArea:false}}
+      }}
+  });
+}
+
+function renderCatCharts(){
+  const dates=activeDates();
+  const cats=['Generic','Aggregator','Competitor','Others'];
+  const avg=(arr)=>arr.length?(arr.reduce((a,b)=>a+b,0)/arr.length):0;
+  const isData=cats.map(cat=>{
+    const vals=dates.map(d=>DAILY_CAT[d]?.[cat]?.is).filter(v=>v!=null);
+    return +avg(vals).toFixed(1);
+  });
+  const isrData=cats.map(cat=>{
+    const vals=dates.map(d=>DAILY_CAT[d]?.[cat]?.isr).filter(v=>v!=null);
+    return +avg(vals).toFixed(1);
+  });
+  const isbData=cats.map(cat=>{
+    const vals=dates.map(d=>DAILY_CAT[d]?.[cat]?.isb).filter(v=>v!=null);
+    return +avg(vals).toFixed(1);
+  });
+  const colors=cats.map(c=>CAT_COLORS[c]+'cc');
+  if(charts.catIs) charts.catIs.destroy();
+  charts.catIs=new Chart(document.getElementById('catIsChart'),{
+    type:'bar',data:{labels:cats,datasets:[{data:isData,backgroundColor:colors,borderRadius:5}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{y:{ticks:{callback:v=>v+'%',font:{size:10}},max:80,grid:{color:'rgba(0,0,0,0.04)'}},x:{ticks:{font:{size:11}}}}}
+  });
+  if(charts.catLost) charts.catLost.destroy();
+  charts.catLost=new Chart(document.getElementById('catLostChart'),{
+    type:'bar',data:{labels:cats,datasets:[
+      {data:isrData,backgroundColor:'#a3202099',borderRadius:3},
+      {data:isbData,backgroundColor:'#7a4a0099',borderRadius:3}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{y:{ticks:{callback:v=>v+'%',font:{size:10}},grid:{color:'rgba(0,0,0,0.04)'}},x:{ticks:{font:{size:11}}}}}
+  });
+}
+
+function renderCompTable(){
+  const sorted=Object.entries(COMPETITORS_RAW).sort((a,b)=>b[1].total_campaigns-a[1].total_campaigns);
+  document.getElementById('compBody').innerHTML=sorted.map(([domain,data])=>{
+    let camps,is_,ati,ti;
+    if(globalCat==='All'){
+      const allC=Object.values(data.categories);
+      camps=data.total_campaigns;
+      is_=f1(allC.reduce((s,c)=>s+c.our_is,0)/allC.length);
+      ati=f1(allC.reduce((s,c)=>s+c.our_ati,0)/allC.length);
+      ti=f1(allC.reduce((s,c)=>s+c.our_ti,0)/allC.length);
+    } else {
+      const cd=data.categories[globalCat];
+      if(cd){camps=cd.campaign_count;is_=f1(cd.our_is);ati=f1(cd.our_ati);ti=f1(cd.our_ti);}
+      else{camps='<span class="na">0</span>';is_='<span class="na">—</span>';ati='<span class="na">—</span>';ti='<span class="na">—</span>';}
+    }
+    return `<tr><td class="dm">${domain}</td><td>${pb(data.pressure)}</td><td>${camps}</td><td>${is_}</td><td>${ati}</td><td>${ti}</td></tr>`;
+  }).join('');
+}
+
+function renderCampTable(){
+  const data=tableCat==='All'?CAMPAIGNS_RAW:CAMPAIGNS_RAW.filter(c=>c.category===tableCat);
+  document.getElementById('campTableLbl').textContent=(tableCat==='All'?'All':tableCat)+' campaigns ('+data.length+')';
+  document.getElementById('campBody').innerHTML=data.map(c=>`
+    <tr>
+      <td class="dm" style="max-width:210px;overflow:hidden;text-overflow:ellipsis" title="${c.campaign}">${c.campaign}</td>
+      <td>${catBadge(c.category)}</td>
+      <td>${f1(c.is)}</td><td>${f1(c.isr)}</td><td>${f1(c.isb)}</td>
+      <td>${f1(c.cs)}</td><td>${f1(c.ati)}</td><td>${f1(c.ti)}</td>
+      <td class="dm">${c.cpc!=null?'₹'+c.cpc.toFixed(0):'—'}</td>
+    </tr>`).join('');
+}
+
+function renderRecs(){
+  const groups=[
+    {key:'Increase Bids',label:'Increase bids',c:'#27500A',bg:'#d6edcc',
+     why:'IS lost by rank > 15% and IS lost by budget < 10% — bids are the bottleneck, not budget.',
+     action:'Raise keyword bids by 10–20%. Prioritise campaigns where IS lost by rank exceeds 50%.'},
+    {key:'Increase Budget',label:'Increase budget',c:'#7a4a00',bg:'#fce8b8',
+     why:'IS lost by budget > 15% — ads go dark mid-day because the daily cap is hit.',
+     action:'Increase daily budget by 20–30%. Do not raise bids until budget headroom is restored.'},
+    {key:'Hold / Reduce',label:'Hold / reduce bids',c:'#7a1a1a',bg:'#f7d9d9',
+     why:'IS > 75% (already dominant) or IS lost by budget > 20% (budget-constrained — raising bids worsens the cap hit).',
+     action:'Do not increase bids. For budget-constrained campaigns, increase budget or accept the cap.'},
+    {key:'Monitor',label:'Monitor',c:'#1a3a6a',bg:'#deeaf8',
+     why:'Mixed signals — IS lost by rank and budget both moderate, or IS in the 65–75% range.',
+     action:'Review weekly. Watch for competitor entry or IS trend shifts before acting.'}
+  ];
+  document.getElementById('recBlocks').innerHTML=groups.map(g=>{
+    const camps=CAMPAIGNS_RAW.filter(c=>c.rec===g.key);
+    if(!camps.length) return '';
+    const rows=camps.map(c=>`
+      <div class="rc-row">
+        <span class="rc-name" title="${c.campaign}">${c.campaign}</span>
+        <span class="rc-met">IS ${f1(c.is)} · Rank ${f1(c.isr)} · Budget ${f1(c.isb)} · ${c.cpc!=null?'₹'+c.cpc.toFixed(0):'—'}</span>
+        ${catBadge(c.category)}
+      </div>`).join('');
+    return `<div class="rb">
+      <div class="rh" onclick="toggleRec(this)" style="background:${g.bg}">
+        <div class="rh-main">
+          <div class="rt" style="color:${g.c}">${g.label}</div>
+          <div class="rw" style="color:${g.c}">${g.why}</div>
+        </div>
+        <div class="rn" style="color:${g.c}">${camps.length}</div>
+        <div class="rv" style="color:${g.c}">▾</div>
+      </div>
+      <div class="rb-body">
+        <div class="ra"><strong>Action:</strong> ${g.action}</div>
+        ${rows}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleRec(h){
+  const b=h.nextElementSibling,v=h.querySelector('.rv');
+  b.classList.toggle('open');v.textContent=b.classList.contains('open')?'▴':'▾';
+}
+
+function setRange(r,btn){
+  range=r;
+  document.querySelectorAll('#rangePills .pill').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAll();
+}
+
+function setGlobalCat(cat,btn){
+  globalCat=cat;
+  document.querySelectorAll('#globalCatPills .cp').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderSnapshot();renderCpcChart();renderCompTable();
+}
+
+function setTableCat(cat,btn){
+  tableCat=cat;
+  document.querySelectorAll('#tableCatBtns .tfbtn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderCampTable();
+}
+
+function renderAll(){
+  renderSnapshot();
+  renderCpcChart();
+  renderCatCharts();
+  renderCompTable();
+}
+
+renderCampTable();
+renderRecs();
+window.addEventListener('load',()=>{renderAll();});
+</script>
+</body>
+</html>
